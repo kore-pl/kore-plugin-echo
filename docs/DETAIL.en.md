@@ -1,6 +1,6 @@
 # kore-plugin-echo Usage
 
-kore's M1 verification plugin (id `echo`): verifies the host's full `install → hello → invoke → crash-restart` chain. It provides no operational capability and is **not a production plugin** (`depth_level=basic`).
+kore's M1 verification plugin (id `echo`): verifies the host's full `install → hello → invoke → crash-restart` chain. It provides no operational capability, but boundary cases and fault injection are in place; it declares `depth_level=production` (quality-gate compliant, not an operational capability).
 
 ## Installation and compatibility
 

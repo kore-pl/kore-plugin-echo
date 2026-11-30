@@ -1,6 +1,6 @@
 # kore-plugin-echo — Anwendungshandbuch
 
-kores M1-Verifikationsplugin (id `echo`): prüft die gesamte Kette `install → hello → invoke → Neustart nach Absturz` des Hosts. Es bietet keine Betriebsfunktion und ist **kein Produktions-Plugin** (`depth_level=basic`).
+kores M1-Verifikationsplugin (id `echo`): prüft die gesamte Kette `install → hello → invoke → Neustart nach Absturz` des Hosts. Es bietet keine Betriebsfunktion, aber Grenzfälle und Fehlerinjektion sind vorhanden; es deklariert `depth_level=production` (Qualitätsgate erfüllt, keine Betriebsfunktion).
 
 ## Installation und Kompatibilität
 

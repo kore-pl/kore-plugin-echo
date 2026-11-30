@@ -1,6 +1,6 @@
 # kore-plugin-echo: guía de uso
 
-Plugin de verificación M1 de kore (id `echo`): comprueba la cadena completa `install → hello → invoke → reinicio tras fallo` del host. No ofrece capacidad operativa y **no es un plugin de producción** (`depth_level=basic`).
+Plugin de verificación M1 de kore (id `echo`): comprueba la cadena completa `install → hello → invoke → reinicio tras fallo` del host. No ofrece capacidad operativa, pero los casos límite y la inyección de fallos están cubiertos; declara `depth_level=production` (cumple la puerta de calidad, no implica capacidad operativa).
 
 ## Instalación y compatibilidad
 
