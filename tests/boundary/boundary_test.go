@@ -25,16 +25,20 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "创建临时目录失败: %v\n", err)
 		os.Exit(1)
 	}
-	defer os.RemoveAll(dir)
 	probeBinary = filepath.Join(dir, "echo")
 	build := exec.Command("go", "build", "-o", probeBinary, ".")
 	build.Dir = filepath.Join("..", "..")
 	build.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "构建 echo 失败: %v\n%s", err, out)
+		_ = os.RemoveAll(dir)
 		os.Exit(1)
 	}
-	os.Exit(m.Run())
+	// os.Exit 不执行 defer：探针二进制（数 MiB）必须在退出前显式清理，
+	// 否则隔离门禁每跑一次就在 TMPDIR 里漏一个目录。
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 type fakeKernel struct {
@@ -42,9 +46,36 @@ type fakeKernel struct {
 	socket   string
 }
 
+// maxSunPath 是 Linux sockaddr_un.sun_path 的字节上限（含结尾 NUL）：
+// 路径 ≥ 108 字节时 bind(2) 返回 EINVAL，Go 报 "bind: invalid argument"。
+const maxSunPath = 108
+
+// newSocketPath 返回一个短路径 UDS 文件路径。
+//
+// 不能用 filepath.Join(t.TempDir(), "kernel.sock")：Go 1.26 的 testing.T.TempDir
+// 在 GOTMPDIR 存在时会把目录建到 GOTMPDIR 下（见 testing.makeTempDir），目录名
+// 还带上测试名（上限 64 字节）。隔离跑边界用例时 GOTMPDIR 常指向仓内长路径
+// （如 <repo>/.tmp-gotmp），子测试名一长，socket 路径就越过 sun_path 上限，
+// 失败信息只剩一句 "监听 UDS 失败: bind: invalid argument"——看上去像插件
+// 缺陷，实际是测试环境假设错误。这里改用 os.TempDir()（只看 TMPDIR，不看
+// GOTMPDIR）建短目录，并在仍越界时给出可诊断的错误。
+func newSocketPath(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ek-sock-")
+	if err != nil {
+		t.Fatalf("创建 socket 目录失败: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "kernel.sock")
+	if len(socket) >= maxSunPath {
+		t.Fatalf("socket 路径 %d 字节 ≥ sun_path 上限 %d 字节: %s", len(socket), maxSunPath, socket)
+	}
+	return socket
+}
+
 func newKernel(t *testing.T) *fakeKernel {
 	t.Helper()
-	socket := filepath.Join(t.TempDir(), "kernel.sock")
+	socket := newSocketPath(t)
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatalf("监听 UDS 失败: %v", err)
@@ -168,6 +199,11 @@ func TestBoundaryConcurrentInstances(t *testing.T) {
 			conn := kernel.accept(t)
 			handshake(t, conn)
 			resp := call(t, conn, "echo.ping", nil)
+			// 串扰判据：响应必须回到本会话的 id / req_id；进程与 socket 全隔离时
+			// 这同时证明 8 个实例各答各的，没有共享信道。
+			if resp.ID != "b-echo.ping" || resp.ReqID != "r-echo.ping" {
+				t.Fatalf("并发实例 %d 响应串包: id=%q req_id=%q", i, resp.ID, resp.ReqID)
+			}
 			if string(resp.Result) != `{"pong":true}` {
 				t.Fatalf("并发实例 %d 结果 = %s", i, resp.Result)
 			}
