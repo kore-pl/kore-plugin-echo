@@ -32,7 +32,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "创建临时目录失败: %v\n", err)
 		os.Exit(1)
 	}
-	defer os.RemoveAll(dir)
+	// 注意：这里不能用 defer——下面每个失败分支都走 os.Exit，defer 不会执行，
+	// 临时目录会永久泄漏到 /tmp（实测残留 10 项 echo-fault-*）。
+	// 改为在所有退出路径上显式清理。
+	cleanupTemp := func() { _ = os.RemoveAll(dir) }
 	binaryPath = filepath.Join(dir, "echo")
 	probeBinaryPath = filepath.Join(dir, "echo-probe")
 	build := exec.Command("go", "build", "-o", binaryPath, ".")
@@ -40,6 +43,7 @@ func TestMain(m *testing.M) {
 	build.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "构建 echo 失败: %v\n%s", err, out)
+		cleanupTemp()
 		os.Exit(1)
 	}
 	build = exec.Command("go", "build", "-tags", "faultinject", "-o", probeBinaryPath, ".")
@@ -47,9 +51,14 @@ func TestMain(m *testing.M) {
 	build.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "构建 faultinject 探针失败: %v\n%s", err, out)
+		cleanupTemp()
 		os.Exit(1)
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	// 兜底 sweep：覆盖 panic / 提前退出等 t.Cleanup 跑不到的路径（不改退出码语义）。
+	sweepFailedFaultScopes()
+	cleanupTemp()
+	os.Exit(code)
 }
 
 // fakeKernel 是主壳侧的最小替身：监听 UDS、收 hello、按用例注入异常。

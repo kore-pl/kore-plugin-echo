@@ -35,7 +35,12 @@ func requireSystemdScope(t *testing.T) string {
 	if lookErr != nil {
 		t.Skipf("PATH 中没有 systemd-run，无法创建真实 systemd scope：%v", lookErr)
 	}
-	probe := exec.Command(bin, "--user", "--scope", "--quiet", "-p", "MemoryMax=1G", "/bin/true")
+	// 探测也走统一命名：不带 --unit 会生成不可预测的 run-p*.scope，留守 failed 记账
+	// 无从枚举；命名后探测单元可被精确收尾（断言与判据均不变）。
+	probeUnit := newFaultScopeUnit("probe")
+	registerFaultScopeCleanup(t, probeUnit)
+	probe := exec.Command(bin, "--user", "--scope", "--quiet",
+		"--unit="+probeUnit, "-p", "MemoryMax=1G", "/bin/true")
 	if out, err := probe.CombinedOutput(); err != nil {
 		t.Skipf("systemd --user --scope 不可用（%v）：%s", err, strings.TrimSpace(string(out)))
 	}
@@ -46,8 +51,12 @@ func requireSystemdScope(t *testing.T) string {
 // 插件，因此 cmd.Process.Pid 就是插件进程 pid，可据此读取并收紧其 cgroup。
 func startPluginInScope(t *testing.T, systemdRun, socket string) (*exec.Cmd, *safeBuffer) {
 	t.Helper()
+	// 统一命名 + 登记收尾：scope 可预测、可枚举，跑完不留 failed 记账。
+	// 断言口径完全不变——仍只看插件是否被 cgroup OOM 以 SIGKILL 终止。
+	unit := newFaultScopeUnit("cg")
+	registerFaultScopeCleanup(t, unit)
 	cmd := exec.Command(systemdRun, "--user", "--scope", "--quiet",
-		"-p", "MemoryMax=1G", binaryPath)
+		"--unit="+unit, "-p", "MemoryMax=1G", binaryPath)
 	cmd.Env = append(os.Environ(), "GOWORK=off",
 		"KORE_PLUGIN_SOCK="+socket, "KORE_PLUGIN_ID=echo", "KORE_LOG_LEVEL=error")
 	stderr := &safeBuffer{}
