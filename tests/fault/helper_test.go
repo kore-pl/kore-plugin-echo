@@ -1,6 +1,6 @@
 // Package fault 对 echo 验证插件做进程级故障注入：用假主壳（UDS + 真帧协议）起真二进制，
 // 覆盖握手超时 / 拒握手 / 对端断开 / 非法参数 / 未知方法 / crash 退出码，
-// 以及磁盘满（/dev/full 真实 ENOSPC）/ cgroup 内存超限（systemd scope）。
+// 以及磁盘满（/dev/full 真实 ENOSPC）/ cgroup 内存软限（委派子树 memory.high，节流不杀进程）。
 //
 // 这些用例保护的是"主壳侧异常时插件不能 hang、不能谎报成功"——
 // 与内核侧 supervisor 的重启 / 重连策略配套，是 depth_level=production 的故障注入证据。
