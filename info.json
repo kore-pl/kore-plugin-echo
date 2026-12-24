@@ -1,7 +1,7 @@
 {
   "id": "echo",
   "name": "Echo 验证插件",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "protocol": "kore.plugin.v1",
   "lifecycle": "lazy",
   "depth_level": "production",
@@ -12,7 +12,7 @@
   "triggers": [
     "invoke:ping"
   ],
-  "requires_kore": ">=0.1.0 <0.2.0",
+  "requires_kore": ">=0.1.0 <0.3.0",
   "resources": {
     "memory_mb": 6,
     "cpu_quota": "20%",
@@ -23,5 +23,5 @@
   "scenario_tags": [
     "ops"
   ],
-  "size_bytes": 1354565
+  "size_bytes": 1354562
 }

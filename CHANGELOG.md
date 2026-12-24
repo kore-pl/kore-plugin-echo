@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+## [0.1.8] - 2026-12-24
+
+- 抬 `requires_kore` 上界至 `<0.3.0`，兼容内核 0.2.0；按 RELEASE.md §1 因 `info.json` 改变 dist sha 做 patch bump。
+
 本仓库遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
 ## 0.1.7 — 2026-11-26
